@@ -30,6 +30,11 @@ class OutputSurface : public fml::RefCountedThreadSafe<OutputSurface> {
 
 #ifdef ENABLE_SKITY
   void PrecompileDefaultSkityShaders();
+
+#if defined(OS_LINUX)
+  // Called on the owning raster thread after the last GPU surface is gone.
+  virtual void ReleaseMainGrContext() {}
+#endif
 #endif
 
   virtual std::unique_ptr<Surface> CreateGPUSurface(

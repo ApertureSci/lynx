@@ -45,6 +45,10 @@ class EmbedderSurfaceGL final : public EmbedderSurface,
   std::unique_ptr<GLContextResult> MakeCurrent() override;
 
 #ifdef ENABLE_SKITY
+#if defined(OS_LINUX)
+  void ReleaseMainGrContext() override;
+#endif
+
   // |OutputSurface|
   std::optional<SkityPrecompileConfig> GetSkityPrecompileConfig()
       const override;

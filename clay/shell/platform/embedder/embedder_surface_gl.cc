@@ -103,6 +103,21 @@ std::unique_ptr<GLContextResult> EmbedderSurfaceGL::MakeCurrent() {
 }
 
 #ifdef ENABLE_SKITY
+#if defined(OS_LINUX)
+void EmbedderSurfaceGL::ReleaseMainGrContext() {
+  if (!main_context_) {
+    return;
+  }
+  // GPUSurfaceGLSkity clears the current context during teardown. Rebind
+  // before destroying cached GL programs, buffers and textures.
+  auto current = GLContextMakeCurrent();
+  main_context_.reset();
+  if (current && current->GetResult()) {
+    GLContextClearCurrent();
+  }
+}
+#endif
+
 std::optional<OutputSurface::SkityPrecompileConfig>
 EmbedderSurfaceGL::GetSkityPrecompileConfig() const {
   return SkityPrecompileConfig{skity::PrecompileColorType::kRGBA, false};

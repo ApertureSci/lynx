@@ -522,6 +522,17 @@ Shell::~Shell() {
         Rasterizer* rasterizer = raster_service->GetRasterizer();
         service_manager->Detach<clay::Owner::kRaster>();
         delete rasterizer;
+#if defined(ENABLE_SKITY) && defined(OS_LINUX)
+        // Drop both owners here, before the platform thread releases the
+        // output surface and the queue. The last GL program must be deleted
+        // on this view's raster thread with its own dispatch table.
+        if (unref_queue && !unref_queue->IsShared()) {
+          unref_queue->SetContext(nullptr);
+        }
+        if (output_surface) {
+          output_surface->ReleaseMainGrContext();
+        }
+#endif
         if (p.has_value()) {
           p->set_value();
         }

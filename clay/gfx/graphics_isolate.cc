@@ -20,10 +20,10 @@ fml::RefPtr<GPUUnrefQueue> GraphicsIsolate::GetOrCreateUnrefQueue(
   if (iter != unref_queue_map_.end()) {
     return iter->second;
   }
-  // On Windows or Mac, each page is represented by a separate window, with
-  // each window running its own raster thread. Each raster thread, in turn
-  // is bound to a dedicated GPU queue, so the GPUUnRefQueue is not shared.
-#if OS_WIN || OS_MAC
+  // Desktop engines own a raster thread per window. Linux headless Skity
+  // also uses a dedicated GL context (including the SwiftShader path).
+  // A private queue lets Shell bind that context for deferred SVG uploads.
+#if OS_WIN || OS_MAC || (defined(OS_LINUX) && defined(ENABLE_SKITY))
   auto unref_queue = fml::MakeRefCounted<GPUUnrefQueue>(task_runner, false);
 #else
   auto unref_queue = fml::MakeRefCounted<GPUUnrefQueue>(task_runner);
