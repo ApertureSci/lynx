@@ -1,0 +1,23 @@
+# Copyright 2026 The Lynx Authors. All rights reserved.
+# Licensed under the Apache License Version 2.0.
+
+import("../../../core/Lynx.gni")
+
+lynx_core_source_set("gtk") {
+  sources = [
+    "gtk_vsync_monitor.cc",
+    "gtk_vsync_monitor.h",
+    "lynx_ui_renderer_linux.cc",
+  ]
+  configs = [
+    "../../embedder:config",
+    "../../embedder:public_api",
+  ]
+  deps = [
+    "../../../clay/lynx_adaptor:resource_loader_embedder",
+    "../../../clay/lynx_adaptor/vsync:vsync_monitor_adaptor",
+    "../../../clay/shell/platform/linux/gtk",
+    "../../../clay/ui",
+    "../../../core/base",
+  ]
+}

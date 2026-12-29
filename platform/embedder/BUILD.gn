@@ -4,6 +4,7 @@
 
 import("../../core/Lynx.gni")
 import("../../testing/test.gni")
+import("../linux/gtk.gni")
 
 embedder_base_dep = "../../base/src:base_static"
 if (is_harmony) {
@@ -194,7 +195,13 @@ lynx_core_source_set("embedder") {
       "vsync_monitor_fallback.cc",
       "vsync_monitor_fallback.h",
     ]
-    if (is_linux) {
+    if (is_linux && enable_lynx_gtk) {
+      assert(is_headless && !enable_embedder_lite,
+             "GTK needs the full Linux embedder with desktop input support.")
+      deps += [ "../linux/gtk" ]
+      # The platform implements LynxUIRenderer, declared by this target.
+      allow_circular_includes_from = [ "../linux/gtk" ]
+    } else if (is_linux) {
       sources += [ "lynx_ui_renderer_mock.cc" ]
     }
   } else if (!enable_embedder_lite) {

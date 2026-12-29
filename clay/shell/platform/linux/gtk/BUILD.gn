@@ -1,0 +1,47 @@
+# Copyright 2026 The Lynx Authors. All rights reserved.
+# Licensed under the Apache License Version 2.0.
+
+import("//build/config/linux/pkg_config.gni")
+import("../../../../../core/Lynx.gni")
+import("../../../config.gni")
+import("../../../gpu/gpu.gni")
+
+pkg_config("gtk4") {
+  packages = [
+    "gtk4",
+    "epoxy",
+  ]
+}
+
+source_set("gtk") {
+  assert(shell_enable_gl && enable_skity, "GTK requires GL and Skity.")
+  sources = [
+    "clay_gtk_surface.cc",
+    "clay_gtk_surface.h",
+    "gtk_cursor.h",
+    "gtk_key_mapping.h",
+    "gtk_keyboard_bridge.h",
+    "gtk_pointer_bridge.h",
+    "gtk_text_input.cc",
+    "gtk_text_input.h",
+    "gtk_view.cc",
+    "gtk_view.h",
+  ]
+  public_configs = [
+    ":gtk4",
+    "../../../../:config",
+  ]
+  public_deps = [ "../../embedder" ]
+  deps = [
+    "../../../../ui",
+    "../../../common",
+    "../../../gpu:gpu_surface_gl",
+    "../../common:common_cpp_input",
+    "../../common/desktop/codec",
+    "../../common/desktop/svg",
+  ]
+  if (enable_software_rendering) {
+    # Reuse the existing standalone ANGLE/SwiftShader pixel presenter.
+    deps += [ "../../headless" ]
+  }
+}
