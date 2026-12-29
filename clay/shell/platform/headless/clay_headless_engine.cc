@@ -359,6 +359,7 @@ bool ClayHeadlessEngine::StopEngine() {
   if (IsValid()) {
     engine_->NotifyDestroyed();
     engine_->CollectShell();
+    service_manager_.reset();
     engine_ = nullptr;
     return true;
   }

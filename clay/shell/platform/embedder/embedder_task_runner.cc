@@ -66,8 +66,12 @@ void EmbedderTaskRunner::PostDelayedTask(lynx::base::closure task,
 bool EmbedderTaskRunner::RunsTasksOnCurrentThread() {
   std::scoped_lock lock(tasks_mutex_);
   if (thread_host_destroyed_) {
-    FML_LOG(ERROR) << "Embedder attempted to call RunsTasksOnCurrentThread"
-                      "to a destroyed thread host.";
+    // Releasing a pending closure can drop the last service actor. Its
+    // RunNowOrPostTask cleanup can run inline while we drain on the owner.
+    if (draining_thread_ == std::this_thread::get_id()) {
+      return true;
+    }
+    FML_LOG(ERROR) << "Embedder queried a destroyed thread host.";
     return false;
   }
   return dispatch_table_.runs_task_on_current_thread_callback();
@@ -79,7 +83,11 @@ void EmbedderTaskRunner::OnThreadHostDestroyed() {
 
   {
     std::scoped_lock lock(tasks_mutex_);
+    if (thread_host_destroyed_) {
+      return;
+    }
     thread_host_destroyed_ = true;
+    draining_thread_ = std::this_thread::get_id();
     tasks = std::move(pending_tasks_);
   }
 
@@ -91,6 +99,10 @@ void EmbedderTaskRunner::OnThreadHostDestroyed() {
       cb();
     }
   }
+  // Drop captures of delayed tasks on the same thread, outside the lock.
+  tasks.clear();
+  std::scoped_lock lock(tasks_mutex_);
+  draining_thread_ = {};
 }
 
 bool EmbedderTaskRunner::PostTask(uint64_t baton) {
