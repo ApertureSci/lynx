@@ -227,6 +227,10 @@ LYNX_EXTERN_C lynx_view_t* lynx_view_create(lynx_view_builder_t* builder,
 #endif
 #if ENABLE_EMBEDDER_CUSTOM_VSYNC
   settings.vsync_monitor_platform_impl = builder->custom_vsync_monitor;
+  if (!settings.vsync_monitor_platform_impl) {
+    settings.vsync_monitor_platform_impl =
+        view->lynx_ui_renderer->GetVSyncMonitor();
+  }
 #endif
 
 #if ENABLE_EMBEDDER_LITE
@@ -729,6 +733,10 @@ LYNX_EXTERN_C void lynx_view_register_ime_handler(lynx_view_t* view,
 }
 
 LYNX_EXTERN_C void lynx_view_release(lynx_view_t* view) {
+  // A C++ wrapper can outlive a failed platform view initialization.
+  if (!view) {
+    return;
+  }
   view->lynx_ui_renderer->PrepareForDestroy();
   view->user_data = nullptr;
 #if ENABLE_EMBEDDER_LITE

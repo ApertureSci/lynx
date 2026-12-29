@@ -143,8 +143,10 @@ EmbedderThreadHost::CreateEmbedderManagedThreadHost(
       SAFE_ACCESS(custom_task_runners, platform_task_runner, nullptr));
   auto render_task_runner_pair = CreateEmbedderTaskRunner(
       SAFE_ACCESS(custom_task_runners, render_task_runner, nullptr));
+  auto* native_runner = SAFE_ACCESS(custom_task_runners, platform_runner, nullptr);
 
-  if (!platform_task_runner_pair.first || !render_task_runner_pair.first) {
+  if (!platform_task_runner_pair.first || !render_task_runner_pair.first ||
+      (native_runner && platform_task_runner_pair.second)) {
     // User error while supplying a custom task runner. Return an invalid thread
     // host. This will abort engine initialization. Don't fallback to defaults
     // if the user wanted to specify a task runner but just messed up instead.
@@ -173,10 +175,12 @@ EmbedderThreadHost::CreateEmbedderManagedThreadHost(
 
   // If the embedder has supplied a platform task runner, use that. If not, use
   // the current thread task runner.
-  auto platform_task_runner = platform_task_runner_pair.second
-                                  ? static_cast<fml::RefPtr<fml::TaskRunner>>(
-                                        platform_task_runner_pair.second)
-                                  : GetCurrentThreadTaskRunner();
+  fml::RefPtr<fml::TaskRunner> platform_task_runner =
+      platform_task_runner_pair.second;
+  if (!platform_task_runner) {
+    platform_task_runner =
+        native_runner ? fml::Ref(native_runner) : GetCurrentThreadTaskRunner();
+  }
 
   auto ui_task_runner = platform_task_runner;
 

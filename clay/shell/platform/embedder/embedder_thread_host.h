@@ -36,6 +36,10 @@ typedef struct {
   /// Specify a callback that is used to set the thread priority for embedder
   /// task runners.
   void (*thread_priority_setter)(fml::Thread::ThreadPriority);
+  // In-process hosts can share an existing UI runner with Clay. The host
+  // retains it during creation; TaskRunners takes its own reference.
+  // Mutually exclusive with the platform task callback description.
+  fml::TaskRunner* platform_runner;
 } ClayCustomTaskRunners;
 
 class EmbedderThreadHost {

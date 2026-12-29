@@ -13,6 +13,9 @@
 #include "platform/embedder/lynx_view_builder_priv.h"
 
 namespace lynx {
+namespace base {
+class VSyncMonitorPlatformImpl;
+}
 namespace devtool {
 namespace input {
 class InputEventTarget;
@@ -45,6 +48,11 @@ class LynxUIRenderer {
   virtual void SetParent(NativeWindow parent) = 0;
 
   virtual NativeWindow GetNativeWindow() = 0;
+
+  // A native view can supply its display clock to both Lynx and Clay.
+  virtual std::shared_ptr<base::VSyncMonitorPlatformImpl> GetVSyncMonitor() {
+    return nullptr;
+  }
 
   virtual void SetPixelRatio(float pixel_ratio) { pixel_ratio_ = pixel_ratio; }
   virtual void SetFrame(float x, float y, float width, float height) {

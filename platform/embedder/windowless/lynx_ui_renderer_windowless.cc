@@ -5,31 +5,17 @@
 #include "platform/embedder/windowless/lynx_ui_renderer_windowless.h"
 
 #include <cassert>
-#include <cstdio>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "base/include/log/logging.h"
 #include "base/include/timer/time_utils.h"
-#include "clay/common/service/service_manager.h"
-#include "clay/lynx_adaptor/native_module/lynx_module_factory.h"
-#include "clay/lynx_adaptor/native_view_service_embedder.h"
-#include "clay/lynx_adaptor/resource_loader_embedder.h"
 #include "clay/lynx_adaptor/vsync/vsync_monitor_adaptor.h"
-#include "clay/net/loader/resource_loader_creator_service.h"
-#if defined(OS_LINUX)
-#include "clay/shell/common/services/error_reporting_service.h"
-#endif
-#include "clay/shell/common/services/instrumentation_service.h"
-#include "clay/ui/component/page_view.h"
-#include "clay/ui/component/view_context.h"
 #include "clay/ui/event/key_codes.h"
 #include "core/base/threading/task_runner_manufactor.h"
-#include "platform/embedder/lynx_view_clients.h"
+#include "platform/embedder/clay_view_services.h"
 #include "platform/embedder/lynx_vsync_monitor_priv.h"
-#include "platform/embedder/public/capi/lynx_generic_resource_fetcher_capi.h"
-#include "platform/embedder/public/capi/lynx_memory_capi.h"
 
 namespace lynx {
 namespace embedder {
@@ -105,62 +91,8 @@ LynxUIRendererWindowless::LynxUIRendererWindowless(lynx_view_builder_t* builder)
 
   auto* view_context =
       static_cast<clay::ViewContext*>(headless_engine_->GetViewContext());
-  if (builder->default_background_color) {
-    view_context->GetPageView()->SetDefaultBackgroundColor(
-        clay::Color(*builder->default_background_color));
-  }
-  auto module_factory = std::unique_ptr<lynx::runtime::NativeModuleFactory>(
-      lynx::LynxModuleFactory::CreateModuleFactory(view_context));
-  ui_delegate_ = std::make_unique<lynx::tasm::UIDelegateClay>(
-      view_context, std::move(module_factory));
-
-  auto service_manager = headless_engine_->GetServiceManager();
-  if (service_manager) {
-    clay::Puppet<clay::Owner::kPlatform, clay::InstrumentationService>
-        instrumentation_service =
-            service_manager->GetService<clay::InstrumentationService>();
-    instrumentation_service.Act(
-        [frame_timing_listener = frame_timing_listener_](auto& impl) {
-          impl.AddFrameTimingListener(frame_timing_listener);
-        });
-  }
-
-#if defined(OS_WIN) || defined(OS_MAC) || defined(OS_LINUX) || \
-    defined(OS_HARMONY)
-  clay::NativeViewServiceEmbedder::SetViewFactories(
-      view_context, std::move(builder->native_view_creators));
-#endif
-
-  if (builder->generic_fetcher) {
-    auto fetcher_holder =
-        std::make_shared<LynxResourceFetcherHolder>(builder->generic_fetcher);
-    auto intercept = headless_engine_->GetResourceLoaderIntercept();
-    if (intercept) {
-      intercept->BindShouldInterceptUrlCallback(
-          [fetcher_holder](const char* origin_url, bool should_decode,
-                           char* intercept_url, int max_path_length) {
-            char* redirected = lynx_generic_resource_fetcher_intercept(
-                fetcher_holder->GenericFetcher(), origin_url, should_decode);
-            if (!redirected || !intercept_url || max_path_length <= 0) {
-              if (redirected) {
-                lynx_free(redirected);
-              }
-              return;
-            }
-            std::snprintf(intercept_url, max_path_length, "%s", redirected);
-            lynx_free(redirected);
-          });
-    }
-    headless_engine_->GetServiceManager()
-        ->RegisterService<clay::ResourceLoaderCreatorService>(
-            std::make_shared<clay::ResourceLoaderCreatorService>(
-                [fetcher_holder](
-                    fml::RefPtr<fml::TaskRunner> task_runner,
-                    std::shared_ptr<clay::ResourceLoaderIntercept> intercept) {
-                  return std::make_shared<clay::ResourceLoaderEmbedder>(
-                      task_runner, intercept, fetcher_holder);
-                }));
-  }
+  ui_delegate_ = CreateClayUIDelegate(builder, view_context, *headless_engine_,
+                                      frame_timing_listener_);
   headless_engine_->SendViewportMetrics(
       builder->frame.width * builder->screen_size.pixel_ratio,
       builder->frame.height * builder->screen_size.pixel_ratio,
@@ -183,38 +115,14 @@ void LynxUIRendererWindowless::PrepareForDestroy() {
   frame_timing_listener_->RemoveAllClients();
   windowless_renderer_->CancelDraw();
 #if defined(OS_LINUX)
-  const auto& manager = headless_engine_->GetServiceManager();
-  if (!manager) {
-    return;
-  }
-  auto actor = manager->GetService<clay::ErrorReportingService>();
-  if (!actor) {
-    return;
-  }
-  clay::Puppet<clay::Owner::kUI, clay::ErrorReportingService> errors = actor;
-  // Close synchronously before the view-owned clients are destroyed.
-  errors->Close();
+  SetClayErrorClient(headless_engine_->GetServiceManager(), nullptr);
 #endif
 }
 
 void LynxUIRendererWindowless::AddClient(LynxViewClients* client) {
   frame_timing_listener_->AddClient(client);
 #if defined(OS_LINUX)
-  const auto& manager = headless_engine_->GetServiceManager();
-  if (!manager) {
-    return;
-  }
-  auto actor = manager->GetService<clay::ErrorReportingService>();
-  if (!actor) {
-    return;
-  }
-  clay::Puppet<clay::Owner::kUI, clay::ErrorReportingService> errors = actor;
-  errors->SetErrorCallback([client](const base::LynxError& error) {
-    client->OnErrorOccurred(static_cast<int>(error.error_level_),
-                            error.error_code_, error.error_message_,
-                            error.fix_suggestion_, error.custom_info_,
-                            error.is_logbox_only_, error.root_cause_);
-  });
+  SetClayErrorClient(headless_engine_->GetServiceManager(), client);
 #endif
 }
 
