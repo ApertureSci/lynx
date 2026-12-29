@@ -18,6 +18,8 @@
 #include "clay/shell/platform/linux/gtk/gtk_text_input.h"
 #include "clay/ui/component/page_view.h"
 #include "clay/ui/component/view_context.h"
+#include "clay/ui/event/key_event.h"
+#include "clay/ui/window/key_data_helper.h"
 
 namespace clay {
 namespace {
@@ -184,21 +186,21 @@ void GtkView::SetMetrics(float width, float height, float scale) {
 
 void GtkView::SendKey(const ClayKeyEvent& event) {
   if (!engine_ || !engine_->IsValid()) return;
-  if (event.type == kClayKeyEventTypeUp &&
-      event.physical == keycodes::kPhysicalEnter) {
-    engine_->SendKeyEvent(
-        &event,
-        [](bool handled, void* data) {
-          auto* view = static_cast<GtkView*>(data);
-          if (!handled && view->input_->client() >= 0) {
-            view->ui().GetPageView()->OnPlatformPerformInputAction(
-                view->input_->client());
-          }
-        },
-        this);
-  } else {
-    engine_->SendKeyEvent(&event, nullptr, nullptr);
-  }
+  // GTK and Clay share the UI thread. Dispatch here, just like IME commits:
+  // queuing a key lets a later commit overtake a selection change or delete.
+  auto key = std::make_unique<KeyEvent>(
+      event.timestamp,
+      static_cast<KeyEventType>(KeyDataHelper::MapKeyEventType(event.type)),
+      event.physical, event.logical, event.synthesized,
+      event.character ? event.character : "");
+  const bool enter = event.type == kClayKeyEventTypeUp &&
+                     event.physical == keycodes::kPhysicalEnter;
+  ui().GetPageView()->DispatchKeyEvent(
+      std::move(key), [this, enter](bool handled) {
+        if (enter && !handled && input_->client() >= 0) {
+          ui().GetPageView()->OnPlatformPerformInputAction(input_->client());
+        }
+      });
 }
 
 void GtkView::InsertText(const std::string& text) { input_->Commit(text); }

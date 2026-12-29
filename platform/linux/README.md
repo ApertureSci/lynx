@@ -62,6 +62,13 @@ use per-thread GL dispatch in Skity when mixing ANGLE with desktop GL.
 The Lynxtron build supplies that Skity patch. Context loss after startup
 and custom OSR IME handlers are unsupported.
 
+GTK delivers keyboard events and IME changes in order on the shared UI
+thread. To check editing, focus an `input`, select all and send `abcd`,
+Left, Backspace, `b` in one burst. Selecting all and copying should yield
+`abbd`. Also paste `中文🚀` over the selection and press Backspace once:
+the result should be `中文`. The Clay `EditableViewTest` suite checks
+grapheme boundaries when edits precede the next layout.
+
 The surface and input code adapt the Apache-2.0 work by icecreamx10 in
 [Clay](https://github.com/icecreamx10/lynx/tree/a20955efd646b528bdf7bc20f055c96389fb0e45/clay/shell/platform/linux/gtk)
 and [Lynx](https://github.com/icecreamx10/lynx/tree/a20955efd646b528bdf7bc20f055c96389fb0e45/platform/linux/gtk).
